@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ТОЧКА — Карты и контакты</title>
+    <!-- Подключение Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Подключение шрифта Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Базовая палитра Apple Wallet и предотвращение горизонтального скролла */
+        body {
+            background-color: #0B0D10;
+            color: #F4F5F7;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            overflow-x: hidden;
+        }
+
+        /* Карточка в стиле Apple Wallet */
+        .wallet-card {
+            background: linear-gradient(180deg, rgba(25, 29, 36, 0.92) 0%, rgba(20, 23, 29, 0.96) 100%);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.75), inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+        }
+
+        /* Тактильный отклик кнопок под большой палец */
+        .tap-btn {
+            transition: transform 0.14s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease;
+        }
+        .tap-btn:active {
+            transform: scale(0.975);
+        }
+
+        /* Кастомный скроллбар для модального окна */
+        ::-webkit-scrollbar {
+            width: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0B0D10;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #262B35;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 relative selection:bg-emerald-500/30">
+
+    <!-- Мягкое фоновое свечение -->
+    <div class="fixed inset-0 overflow-hidden pointer-events-none z-0">
+        <div class="absolute -top-28 left-1/2 -translate-x-1/2 w-96 h-96 bg-emerald-500/[0.06] rounded-full blur-[120px]"></div>
+        <div class="absolute -bottom-28 left-1/2 -translate-x-1/2 w-96 h-96 bg-sky-500/[0.05] rounded-full blur-[120px]"></div>
+    </div>
+
+    <!-- Всплывающее уведомление (Toast) -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 -translate-y-3 transition-all duration-300">
+        <div class="bg-[#181C23]/95 border border-white/10 text-white px-4 py-2.5 rounded-full shadow-2xl flex items-center gap-2.5 text-sm font-medium backdrop-blur-md">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toast-message">Адрес скопирован</span>
+        </div>
+    </div>
+
+    <!-- Основной контейнер мобильной карточки -->
+    <main class="w-full max-w-[420px] z-10 flex flex-col gap-3.5 my-auto">
+
+        <!-- 1. Шапка точки (Apple Wallet Pass Header) -->
+        <section class="wallet-card rounded-[28px] p-6 relative overflow-hidden">
+            <!-- Кнопка вызова конструктора владельца (шестеренка) -->
+            <button onclick="openSettingsModal()" aria-label="Настроить страницу под свою точку" title="Настроить под свою точку"
+                class="tap-btn absolute top-4 right-4 p-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.09] border border-white/[0.07] text-zinc-400 hover:text-white">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                </svg>
+            </button>
+
+            <div class="flex flex-col items-center text-center pt-1">
+                <!-- Иконка / NFC-метка -->
+                <div class="w-16 h-16 rounded-2xl bg-[#0B0D10] border border-white/10 flex items-center justify-center shadow-inner mb-4 relative">
+                    <svg class="w-8 h-8 text-zinc-100" fill="none" stroke="currentColor" stroke-width="1.75" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 21v-7.5a.75.75 0 01.75-.75h3a.75.75 0 01.75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349m-16.5 11.65V9.35m0 0a3.001 3.001 0 003.75-.615A2.993 2.993 0 009.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 002.25 1.016c.896 0 1.7-.393 2.25-1.016a3.001 3.001 0 003.75.614m-16.5 0a3.004 3.004 0 01-.621-4.72L4.318 3.44A1.5 1.5 0 015.378 3h13.243a1.5 1.5 0 011.06.44l1.19 1.189a3 3 0 01-.621 4.72m-13.5 8.65h3.75a.75.75 0 00.75-.75V13.5a.75.75 0 00-.75-.75H6.75a.75.75 0 00-.75.75v3.75c0 .415.336.75.75.75z"></path>
+                    </svg>
+                    <span class="absolute -bottom-1.5 -right-1.5 px-1.5 py-0.5 rounded-md bg-emerald-500 text-[#0B0D10] text-[9px] font-extrabold tracking-wider shadow">
+                        NFC
+                    </span>
+                </div>
+
+                <!-- Статус и часы работы -->
+                <div id="status-badge" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold mb-3">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span id="display-status">Открыто • до 22:00</span>
+                </div>
+
+                <!-- Название магазина / заведения -->
+                <h1 id="display-title" class="text-2xl font-extrabold tracking-tight text-white">
+                    ТОЧКА / Локальный шоурум
+                </h1>
+
+                <!-- Краткое описание / слоган -->
+                <p id="display-tagline" class="text-sm text-zinc-400 mt-1.5 max-w-xs leading-relaxed">
+                    Маршрут, вход в здание и связь в одно касание
+                </p>
+            </div>
+        </section>
+
+        <!-- 2. Главный блок действий — Карты -->
+        <section id="maps-section" class="wallet-card rounded-[28px] p-4 flex flex-col gap-3">
+            <div class="px-1.5 flex items-center justify-between">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Открыть на карте</span>
+                <span class="text-[11px] text-zinc-500">Быстрый переход</span>
+            </div>
+
+            <!-- Кнопка: Яндекс Карты -->
+            <a id="link-yandex" href="https://yandex.ru/maps" target="_blank" rel="noopener noreferrer"
+                class="tap-btn group w-full p-4 rounded-2xl bg-gradient-to-r from-[#FC3F1D]/15 via-[#FFCC00]/10 to-[#14171D] hover:from-[#FC3F1D]/25 hover:via-[#FFCC00]/15 border border-[#FC3F1D]/30 flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-xl bg-[#FC3F1D] text-white flex items-center justify-center font-extrabold text-xl shadow-lg shadow-[#FC3F1D]/20 shrink-0">
+                        Я
+                    </div>
+                    <div class="text-left">
+                        <div class="font-bold text-white text-base leading-tight">Яндекс Карты</div>
+                        <div class="text-xs text-zinc-400 mt-0.5">Маршрут, фото и отзывы</div>
+                    </div>
+                </div>
+                <svg class="w-5 h-5 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+                </svg>
+            </a>
+
+            <!-- Кнопка: 2ГИС -->
+            <a id="link-2gis" href="https://2gis.ru" target="_blank" rel="noopener noreferrer"
+                class="tap-btn group w-full p-4 rounded-2xl bg-gradient-to-r from-[#19B22E]/15 to-[#14171D] hover:from-[#19B22E]/25 border border-[#19B22E]/30 flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-xl bg-[#19B22E] text-white flex items-center justify-center font-extrabold text-sm tracking-tight shadow-lg shadow-[#19B22E]/20 shrink-0">
+                        2ГИС
+                    </div>
+                    <div class="text-left">
+                        <div class="font-bold text-white text-base leading-tight">2ГИС</div>
+                        <div class="text-xs text-zinc-400 mt-0.5">Точный вход и навигация</div>
+                    </div>
+                </div>
+                <svg class="w-5 h-5 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+                </svg>
+            </a>
+
+            <!-- Кнопка: Google Maps -->
+            <a id="link-google" href="https://maps.google.com" target="_blank" rel="noopener noreferrer"
+                class="tap-btn group w-full p-4 rounded-2xl bg-gradient-to-r from-[#4285F4]/15 via-[#34A853]/10 to-[#14171D] hover:from-[#4285F4]/25 border border-[#4285F4]/30 flex items-center justify-between">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-12 h-12 rounded-xl bg-[#1E242E] border border-[#4285F4]/30 text-[#4285F4] flex items-center justify-center shadow-lg shadow-[#4285F4]/10 shrink-0">
+                        <svg class="w-6 h-6" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 010-5 2.5 2.5 0 010 5z"/>
+                        </svg>
+                    </div>
+                    <div class="text-left">
+                        <div class="font-bold text-white text-base leading-tight">Google Maps</div>
+                        <div class="text-xs text-zinc-400 mt-0.5">Построить маршрут в Google</div>
+                    </div>
+                </div>
+                <svg class="w-5 h-5 text-zinc-400 group-hover:text-white group-hover:translate-x-0.5 transition-all shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"></path>
+                </svg>
+            </a>
+        </section>
+
+        <!-- 3. Блок адреса и контактов -->
+        <section class="wallet-card rounded-[28px] p-4 flex flex-col gap-3">
+            <div class="px-1.5">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">Адрес и связь</span>
+            </div>
+
+            <!-- Плашка с адресом -->
+            <div class="p-3.5 rounded-2xl bg-[#0B0D10]/80 border border-white/[0.06] flex items-start gap-3">
+                <div class="w-9 h-9 rounded-xl bg-white/[0.04] flex items-center justify-center text-zinc-400 shrink-0 mt-0.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path>
+                    </svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-[11px] text-zinc-500 font-medium">Локация</div>
+                    <div id="display-address" class="text-sm font-semibold text-zinc-100 leading-snug mt-0.5 break-words">
+                        ул. Тверская, 12, стр. 1 (вход со двора)
+                    </div>
+                </div>
+            </div>
+
+            <!-- Кнопка копирования адреса -->
+            <button onclick="copyAddress()" type="button"
+                class="tap-btn w-full py-3.5 px-4 rounded-2xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-white font-semibold text-sm flex items-center justify-center gap-2.5">
+                <svg class="w-4 h-4 text-zinc-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path>
+                </svg>
+                <span>Скопировать адрес</span>
+            </button>
+
+            <!-- Опциональная кнопка связи / сайта / Telegram -->
+            <a id="link-contact" href="https://t.me/" target="_blank" rel="noopener noreferrer"
+                class="tap-btn w-full py-3.5 px-4 rounded-2xl bg-[#229ED9]/15 hover:bg-[#229ED9]/25 border border-[#229ED9]/30 text-sky-300 font-semibold text-sm flex items-center justify-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+                    <path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/>
+                </svg>
+                <span id="display-contact-label">Написать в Telegram</span>
+            </a>
+        </section>
+
+        <!-- Подвал с быстрым доступом к конструктору -->
+        <footer class="text-center pb-2 flex flex-col items-center">
+            <button onclick="openSettingsModal()" type="button"
+                class="text-xs text-zinc-500 hover:text-zinc-300 transition-colors inline-flex items-center gap-1.5 py-1.5 px-3 rounded-full hover:bg-white/[0.04]">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
+                </svg>
+                <span>Настроить под свою точку / Скачать HTML</span>
+            </button>
+        </footer>
+    </main>
+
+    <!-- 4. Модальное окно «Конструктор владельца» -->
+    <div id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+        <div class="bg-[#14171D] border border-white/10 w-full max-w-md rounded-[28px] shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+            <!-- Шапка модального окна -->
+            <div class="p-5 border-b border-white/[0.08] flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-white">Конструктор NFC-страницы</h3>
+                    <p class="text-xs text-zinc-400">Изменения сразу видны на странице (Live)</p>
+                </div>
+                <button onclick="closeSettingsModal()" type="button" class="p-2 rounded-full bg-white/[0.06] text-zinc-400 hover:text-white">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Форма настроек с Live-обновлением -->
+            <form id="config-form" onsubmit="saveSettings(event)" class="p-5 overflow-y-auto flex flex-col gap-3.5 text-sm">
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-400 mb-1">Название магазина / заведения</label>
+                    <input type="text" id="input-title" oninput="handleLiveInput()" required
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/10 text-white focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-400 mb-1">Статус и часы работы</label>
+                    <input type="text" id="input-status" oninput="handleLiveInput()" placeholder="Например: Открыто • до 22:00"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/10 text-white focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-400 mb-1">Краткое описание / слоган</label>
+                    <input type="text" id="input-tagline" oninput="handleLiveInput()"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/10 text-white focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-zinc-400 mb-1">Адрес точки</label>
+                    <input type="text" id="input-address" oninput="handleLiveInput()" required
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/10 text-white focus:outline-none focus:border-emerald-500">
+                </div>
+
+                <div class="pt-1 border-t border-white/[0.06]">
+                    <p class="text-[11px] text-zinc-500 mb-2.5">Оставьте поле ссылки пустым, если кнопка не нужна — она скроется автоматически.</p>
+                    
+                    <div class="flex flex-col gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-400 mb-1">Ссылка на Яндекс Карты</label>
+                            <input type="url" id="input-yandex" oninput="handleLiveInput()" placeholder="https://yandex.ru/maps/..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/10 text-white focus:outline-none focus:border-emerald-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-400 mb-1">Ссылка на 2ГИС</label>
+                            <input type="url" id="input-2gis" oninput="handleLiveInput()" placeholder="https://2gis.ru/..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/10 text-white focus:outline-none focus:border-emerald-500">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-zinc-400 mb-1">Ссылка на Google Maps</label>
+                            <input type="url" id="input-google" oninput="handleLiveInput()" placeholder="https://maps.google.com/..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/10 text-white focus:outline-none focus:border-emerald-500">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="pt-1 border-t border-white/[0.06] flex flex-col gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-400 mb-1">Текст доп. кнопки (Telegram / Сайт / WhatsApp)</label>
+                        <input type="text" id="input-contact-label" oninput="handleLiveInput()" placeholder="Например: Написать в Telegram"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/10 text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-zinc-400 mb-1">Ссылка для доп. кнопки (пусто = скрыть)</label>
+                        <input type="url" id="input-contact-url" oninput="handleLiveInput()" placeholder="https://t.me/username"
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0D10] border border-white/10 text-white focus:outline-none focus:border-emerald-500">
+                    </div>
+                </div>
+
+                <!-- Кнопки управления в конструкторе -->
+                <div class="pt-3 flex flex-col gap-2">
+                    <button type="submit"
+                        class="tap-btn w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#0B0D10] font-bold text-sm">
+                        Сохранить в браузере
+                    </button>
+
+                    <button type="button" onclick="downloadCustomHTML()"
+                        class="tap-btn w-full py-3 rounded-xl bg-white/[0.08] hover:bg-white/[0.12] text-white font-semibold text-sm border border-white/10 flex items-center justify-center gap-2">
+                        <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+                        </svg>
+                        <span>Скачать готовый HTML-файл</span>
+                    </button>
+
+                    <button type="button" onclick="resetToDefaults()"
+                        class="w-full py-2 text-xs text-zinc-500 hover:text-red-400 transition-colors">
+                        Сбросить настройки по умолчанию
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Дефолтная конфигурация точки (вшивается в скачиваемый файл при экспорте)
+        const DEFAULT_CONFIG = /*DEFAULT_CONFIG_START*/{
+            title: "ТОЧКА / Локальный шоурум",
+            status: "Открыто • до 22:00",
+            tagline: "Маршрут, вход в здание и связь в одно касание",
+            address: "ул. Тверская, 12, стр. 1 (вход со двора)",
+            yandexUrl: "https://yandex.ru/maps",
+            twoGisUrl: "https://2gis.ru",
+            googleUrl: "https://maps.google.com",
+            contactLabel: "Написать в Telegram",
+            contactUrl: "https://t.me/"
+        }/*DEFAULT_CONFIG_END*/;
+
+        const STORAGE_KEY = 'nfc_wallet_card_config_v2';
+        let currentConfig = { ...DEFAULT_CONFIG };
+
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', () => {
+            loadConfig();
+            renderPage();
+        });
+
+        // Загрузка сохраненной конфигурации из localStorage
+        function loadConfig() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    currentConfig = { ...DEFAULT_CONFIG, ...JSON.parse(saved) };
+                }
+            } catch (e) {
+                console.error('Ошибка чтения настроек:', e);
+            }
+        }
+
+        // Помощник для обновления видимости и ссылки кнопки
+        function updateActionLink(elementId, url) {
+            const el = document.getElementById(elementId);
+            const cleanUrl = (url || '').trim();
+            if (cleanUrl) {
+                el.href = cleanUrl;
+                el.classList.remove('hidden');
+            } else {
+                el.removeAttribute('href');
+                el.classList.add('hidden');
+            }
+        }
+
+        // Отрисовка актуальных данных на странице
+        function renderPage() {
+            document.title = `${currentConfig.title || 'Точка'} — Карты и контакты`;
+            document.getElementById('display-title').textContent = currentConfig.title;
+            document.getElementById('display-address').textContent = currentConfig.address;
+
+            // Статус работы (скрываем плашку, если поле пустое)
+            const statusBadge = document.getElementById('status-badge');
+            const cleanStatus = (currentConfig.status || '').trim();
+            if (cleanStatus) {
+                document.getElementById('display-status').textContent = cleanStatus;
+                statusBadge.classList.remove('hidden');
+            } else {
+                statusBadge.classList.add('hidden');
+            }
+
+            // Слоган (скрываем, если пустой)
+            const taglineEl = document.getElementById('display-tagline');
+            const cleanTagline = (currentConfig.tagline || '').trim();
+            if (cleanTagline) {
+                taglineEl.textContent = cleanTagline;
+                taglineEl.classList.remove('hidden');
+            } else {
+                taglineEl.classList.add('hidden');
+            }
+
+            // Кнопки карт (скрываются, если ссылка пустая)
+            updateActionLink('link-yandex', currentConfig.yandexUrl);
+            updateActionLink('link-2gis', currentConfig.twoGisUrl);
+            updateActionLink('link-google', currentConfig.googleUrl);
+
+            // Скрываем весь блок карт, если ни одна ссылка не заполнена
+            const hasAnyMap = Boolean(
+                (currentConfig.yandexUrl || '').trim() ||
+                (currentConfig.twoGisUrl || '').trim() ||
+                (currentConfig.googleUrl || '').trim()
+            );
+            const mapsSection = document.getElementById('maps-section');
+            if (hasAnyMap) {
+                mapsSection.classList.remove('hidden');
+            } else {
+                mapsSection.classList.add('hidden');
+            }
+
+            // Опциональная кнопка связи / сайта / Telegram
+            document.getElementById('display-contact-label').textContent = currentConfig.contactLabel || 'Связаться с нами';
+            updateActionLink('link-contact', currentConfig.contactUrl);
+        }
+
+        // Универсальная функция копирования в буфер обмена (работает даже внутри iframe)
+        function copyTextToClipboard(text, successMessage) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+
+            try {
+                document.execCommand('copy');
+                showToast(successMessage);
+            } catch (err) {
+                showToast('Не удалось скопировать');
+            }
+            document.body.removeChild(textarea);
+        }
+
+        // Копирование адреса точки
+        function copyAddress() {
+            copyTextToClipboard(currentConfig.address, 'Адрес скопирован');
+        }
+
+        // Показ всплывающего уведомления (Toast)
+        let toastTimeout;
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            msgEl.textContent = message;
+
+            toast.classList.remove('opacity-0', '-translate-y-3');
+            toast.classList.add('opacity-100', 'translate-y-0');
+
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('opacity-100', 'translate-y-0');
+                toast.classList.add('opacity-0', '-translate-y-3');
+            }, 2200);
+        }
+
+        // Открытие конструктора настроек
+        function openSettingsModal() {
+            document.getElementById('input-title').value = currentConfig.title;
+            document.getElementById('input-status').value = currentConfig.status;
+            document.getElementById('input-tagline').value = currentConfig.tagline;
+            document.getElementById('input-address').value = currentConfig.address;
+            document.getElementById('input-yandex').value = currentConfig.yandexUrl;
+            document.getElementById('input-2gis').value = currentConfig.twoGisUrl;
+            document.getElementById('input-google').value = currentConfig.googleUrl;
+            document.getElementById('input-contact-label').value = currentConfig.contactLabel;
+            document.getElementById('input-contact-url').value = currentConfig.contactUrl;
+
+            const modal = document.getElementById('settings-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        // Закрытие конструктора настроек
+        function closeSettingsModal() {
+            const modal = document.getElementById('settings-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Считывание данных из полей формы
+        function getFormValues() {
+            return {
+                title: document.getElementById('input-title').value.trim(),
+                status: document.getElementById('input-status').value.trim(),
+                tagline: document.getElementById('input-tagline').value.trim(),
+                address: document.getElementById('input-address').value.trim(),
+                yandexUrl: document.getElementById('input-yandex').value.trim(),
+                twoGisUrl: document.getElementById('input-2gis').value.trim(),
+                googleUrl: document.getElementById('input-google').value.trim(),
+                contactLabel: document.getElementById('input-contact-label').value.trim(),
+                contactUrl: document.getElementById('input-contact-url').value.trim()
+            };
+        }
+
+        // Live-предпросмотр изменений прямо при вводе
+        function handleLiveInput() {
+            currentConfig = getFormValues();
+            renderPage();
+        }
+
+        // Сохранение настроек в localStorage
+        function saveSettings(event) {
+            event.preventDefault();
+            currentConfig = getFormValues();
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(currentConfig));
+            } catch (e) {}
+
+            renderPage();
+            closeSettingsModal();
+            showToast('Настройки сохранены');
+        }
+
+        // Сброс к исходным настройкам
+        function resetToDefaults() {
+            try {
+                localStorage.removeItem(STORAGE_KEY);
+            } catch (e) {}
+            currentConfig = { ...DEFAULT_CONFIG };
+            renderPage();
+            openSettingsModal();
+            showToast('Сброшено к шаблону');
+        }
+
+        // Генерация и скачивание готового автономного HTML-файла с вшитыми данными владельца
+        function downloadCustomHTML() {
+            const formConfig = getFormValues();
+            currentConfig = formConfig;
+            renderPage();
+
+            // Берем текущий исходный код страницы и заменяем блок DEFAULT_CONFIG на данные пользователя
+            let fullHtml = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+            // Закрываем модальное окно в скачиваемом файле
+            fullHtml = fullHtml.replace(
+                'id="settings-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm"',
+                'id="settings-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm"'
+            );
+
+            // Вшиваем пользовательский JSON внутрь DEFAULT_CONFIG
+            const configRegex = /\/\*DEFAULT_CONFIG_START\*\/[\s\S]*?\/\*DEFAULT_CONFIG_END\*\//;
+            const serializedConfig = `/*DEFAULT_CONFIG_START*/${JSON.stringify(formConfig, null, 4)}/*DEFAULT_CONFIG_END*/`;
+            fullHtml = fullHtml.replace(configRegex, serializedConfig);
+
+            // Создаем и скачиваем файл index.html
+            const blob = new Blob([fullHtml], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast('Файл index.html скачан');
+        }
+    </script>
+</body>
+</html>
